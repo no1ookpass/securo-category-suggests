@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "repository": "https://github.com/no1ookpass/securo-category-suggests",
   "license": "AGPL-3.0-only",
-  "min_securo_version": "0.25.0",
+  "min_securo_version": "0.24.0",
   "runtime": {
     "entrypoint": "category_suggests:plugin"
   },
