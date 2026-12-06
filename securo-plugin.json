@@ -1,0 +1,23 @@
+{
+  "id": "no1ookpass/category-suggests",
+  "name": "Category suggestions",
+  "description": "Suggests a category for each uncategorised transaction by voting over the decisions this workspace has already made. Nothing is applied: the row shows a marker, and filing it is the ordinary transaction update the person confirms.",
+  "version": "0.1.0",
+  "repository": "https://github.com/no1ookpass/securo-category-suggests",
+  "license": "AGPL-3.0-only",
+  "min_securo_version": "0.25.0",
+  "runtime": {
+    "entrypoint": "category_suggests:plugin"
+  },
+  "contributes": {
+    "annotations": [
+      {
+        "key": "suggest",
+        "name": "Suggested category",
+        "description": "A marker on each uncategorised row the history can file, carrying the category it would use.",
+        "batch": 200,
+        "history": 2000
+      }
+    ]
+  }
+}
