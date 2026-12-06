@@ -7,11 +7,15 @@ from category_suggests import Plugin, build_memory, normalise_tokens, star_prefi
 SWIM = "cat-swim"
 GROCERIES = "cat-groceries"
 FUEL = "cat-fuel"
+WORK = "cat-work"
+SHOPPING = "cat-shopping"
 
 CATEGORIES = [
     {"id": GROCERIES, "name": "Groceries"},
     {"id": FUEL, "name": "Transport"},
     {"id": SWIM, "name": "Education"},
+    {"id": WORK, "name": "Work Expenses"},
+    {"id": SHOPPING, "name": "Shopping"},
 ]
 
 
@@ -88,6 +92,36 @@ def test_an_aggregator_prefix_with_several_shops_is_not_evidence():
         ("SMZ*THE AVENUE HAIR", "Avenue Hair", SWIM),
     )
     assert call([row(description="SMZ*VAPEYS SILVERDALE")], history) == []
+
+
+def test_a_gateway_code_never_votes_for_itself():
+    # FC* FREEPIK and FC Gem Visa are unrelated rows sharing a gateway code.
+    # The second has no asterisk, so only this rule keeps them apart.
+    history = history_of(
+        ("FC* FREEPIK ESSENTIAL MALAGA", None, WORK),
+        ("FC* FREEPIK ESSENTIAL MALAGA", None, WORK),
+    )
+    assert call([row(description="FC Gem Visa Gem Visa")], history) == []
+
+
+def test_the_shop_behind_a_gateway_still_votes():
+    history = history_of(
+        ("FC* FREEPIK ESSENTIAL MALAGA", None, WORK),
+        ("FC* FREEPIK ESSENTIAL MALAGA", None, WORK),
+    )
+    marks = call([row(description="FC* FREEPIK ANNUAL PLAN")], history)
+    assert [(m["label"], m["tooltip"]) for m in marks] == [
+        ("Work Expenses", "2 of 2 earlier decisions for freepik agree")
+    ]
+
+
+def test_a_prefix_that_names_the_shop_still_votes():
+    history = history_of(
+        ("MITRE10*MITRE10 ALBANY", None, SHOPPING),
+        ("MITRE10*MITRE10 GLENFIELD", None, SHOPPING),
+    )
+    marks = call([row(description="MITRE10*MITRE10 BIRKENHEAD")], history)
+    assert [m["category_id"] for m in marks] == [SHOPPING]
 
 
 def test_a_categorised_row_is_left_alone():

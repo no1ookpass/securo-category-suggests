@@ -19,7 +19,10 @@ most like it:
    suggest, and the winning category must hold at least 60% of them.
 2. **A distinctive description token**, for rows with no payee. A token counts
    only when it appears under one merchant: `warehouse` shows up under both The
-   Warehouse and Bunnings, so it is not evidence about either.
+   Warehouse and Bunnings, so it is not evidence about either. A `PREFIX*` code
+   that has been seen in front of a different shop is a card gateway, not a
+   merchant, and never counts on its own: `FC* FREEPIK` and `FC Gem Visa` share
+   four letters and nothing else.
 
 A payee with history always beats a token, because `UBER *EATS` and `UBER *TRIP`
 are near-identical strings naming different merchants.

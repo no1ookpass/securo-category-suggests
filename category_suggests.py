@@ -19,7 +19,9 @@ Two indexes, consulted strongest first:
    payee, and keeps Uber and Uber Eats apart.
 2. **description tokens** - for rows with no payee (imports, manual entries).
    Only *distinctive* tokens count: a token becomes usable evidence once
-   decisions about transactions containing it agree on one category.
+   decisions about transactions containing it agree on one category. A
+   ``PREFIX*`` code that has been seen in front of a different shop is a card
+   gateway and never counts, however many decisions sit behind it.
 
 A payee with its own history always beats a token, because "UBER *EATS" and
 "UBER *TRIP" are near-identical strings but different merchants.
@@ -46,10 +48,6 @@ MIN_SHARE = 0.6
 #: it identifies that merchant; "warehouse" appears under The Warehouse and
 #: Bunnings Warehouse, and letting it vote suggested Groceries for a DIY store.
 MAX_TOKEN_PAYEES = 1
-#: How many different merchants may sit behind one ``PREFIX*`` before the
-#: prefix stops counting. An aggregator's prefix names the gateway, not the shop.
-MAX_PREFIX_MERCHANTS = 1
-
 #: Card-processor and settlement noise that carries no identity. Place and store
 #: names are deliberately absent: they are exactly the part that varies, and
 #: keeping them out of the token set is what lets a brand match across suburbs.
@@ -127,6 +125,26 @@ class Memory:
         for prefix, merchant in star_prefix_merchants(description):
             self._prefix_merchants.setdefault(prefix, set()).add(merchant)
 
+    def _gateways(self) -> frozenset[str]:
+        """Tokens that name a card gateway rather than a shop.
+
+        ``FC* FREEPIK`` and ``FC Gem Visa`` are unrelated rows that happen to
+        start with the same gateway code, and the second has no asterisk, so
+        nothing but this rule tells them apart. Once a token has been seen in
+        front of a merchant that is *not itself*, the shop is the word after
+        the asterisk - which is tokenised anyway - and the gateway never votes
+        on its own. One such descriptor is enough: the code has already shown
+        it is not the merchant.
+
+        A prefix that names the shop (``MITRE10*MITRE10 ALBANY``) is not a
+        gateway, so it keeps voting.
+        """
+        return frozenset(
+            prefix
+            for prefix, merchants in self._prefix_merchants.items()
+            if any(merchant != prefix for merchant in merchants)
+        )
+
     def add(self, category_id: str, *, payee: Optional[str], description: Optional[str]) -> None:
         """Record one confirmed decision. Every categorisation is learning."""
         if payee:
@@ -192,16 +210,15 @@ class Memory:
         # token. One token, not a sum, so a row cannot accumulate evidence by
         # matching several weak tokens at once.
         best: Optional[dict[str, Any]] = None
-        best_rank: tuple[int, float, int] = (0, 0.0, 0)
-        shared_prefixes = {
-            prefix
-            for prefix, merchants in self._prefix_merchants.items()
-            if len(merchants) > MAX_PREFIX_MERCHANTS
-        }
+        best_rank: tuple[int, float] = (0, 0.0)
+        gateways = self._gateways()
         # Sorted, because normalise_tokens returns a set: without this the
         # winner between two equally supported tokens is decided by hash order.
         for token in sorted(normalise_tokens(description)):
-            if token in shared_prefixes:
+            # The word in front of an asterisk names the gateway, not the shop:
+            # its decisions belong to the shops behind it, and a descriptor
+            # that merely starts with the same letters is not one of them.
+            if token in gateways:
                 continue
             if len(self._token_payees.get(token, ())) > MAX_TOKEN_PAYEES:
                 continue
@@ -210,9 +227,8 @@ class Memory:
             if vote is None:
                 continue
             category_id, share, total = vote
-            # On a tie, prefer the merchant over an aggregator's prefix.
-            rank = (total, share, 0 if token in self._prefix_merchants else 1)
-            if rank <= best_rank:
+            rank = (total, share)
+            if best is not None and rank <= best_rank:
                 continue
             best_rank = rank
             best = {
